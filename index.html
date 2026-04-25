@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RouteFinder</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1e293b;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1a3a2e 100%);
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.25);
+    }
+    .logo-icon { font-size: 32px; }
+    .logo-text h1 { font-size: 20px; font-weight: 800; letter-spacing: -.4px; }
+    .logo-text p  { font-size: 12px; opacity: .55; margin-top: 1px; }
+
+    .container { max-width: 1200px; margin: 0 auto; padding: 28px 20px 60px; }
+
+    /* ── Card ── */
+    .card {
+      background: white;
+      border-radius: 18px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 20px rgba(0,0,0,.06);
+      padding: 26px 30px;
+      margin-bottom: 22px;
+    }
+
+    /* ── Form ── */
+    .form-url-row {
+      margin-bottom: 18px;
+    }
+    .form-filters-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      padding-top: 18px;
+      border-top: 1px solid #f1f5f9;
+      margin-bottom: 18px;
+    }
+    .form-dropdowns-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 768px) {
+      .form-filters-row,
+      .form-dropdowns-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 480px) {
+      .form-filters-row,
+      .form-dropdowns-row { grid-template-columns: 1fr; }
+    }
+
+    label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: #94a3b8;
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      font-size: 14px;
+      color: #1e293b;
+      background: #f8fafc;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    input:focus, select:focus {
+      border-color: #10b981;
+      background: white;
+      box-shadow: 0 0 0 3px rgba(16,185,129,.1);
+    }
+
+    /* ── Button ── */
+    .btn-find {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 13px 20px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .1s, box-shadow .15s, opacity .15s;
+    }
+    .btn-find:hover    { box-shadow: 0 4px 16px rgba(16,185,129,.4); transform: translateY(-1px); }
+    .btn-find:active   { transform: none; }
+    .btn-find:disabled { opacity: .5; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* ── Source toggle ── */
+    .source-toggle {
+      display: flex;
+      background: #f1f5f9;
+      border-radius: 12px;
+      padding: 4px;
+      gap: 3px;
+      margin-bottom: 20px;
+    }
+    .src-btn {
+      flex: 1;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      font-size: 13px;
+      font-weight: 600;
+      color: #64748b;
+      cursor: pointer;
+      transition: background .15s, color .15s, box-shadow .15s;
+    }
+    .src-btn.active {
+      background: white;
+      color: #059669;
+      box-shadow: 0 1px 4px rgba(0,0,0,.1);
+    }
+    .src-btn:hover:not(.active) { background: #e2e8f0; }
+
+    .source-section {
+      display: none;
+      margin-bottom: 18px;
+    }
+    .source-section.visible { display: block; }
+    .cred-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 480px) { .cred-row { grid-template-columns: 1fr; } }
+
+    .login-status {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #059669;
+      font-weight: 600;
+      margin-top: 10px;
+    }
+    .login-status.visible { display: flex; }
+    .login-status.error   { color: #b91c1c; }
+
+    /* ── Inline progress ── */
+    .progress-wrap {
+      display: none;
+      margin-bottom: 20px;
+    }
+    .progress-track {
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #059669);
+      border-radius: 3px;
+      width: 0%;
+      transition: width .3s ease;
+    }
+    .progress-label {
+      font-size: 12px;
+      color: #64748b;
+      margin-top: 7px;
+      text-align: center;
+    }
+
+    /* ── Error ── */
+    .error-box {
+      background: #fef2f2;
+      border: 1.5px solid #fecaca;
+      color: #b91c1c;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    /* ── Results ── */
+    .results { display: none; }
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .results-count { font-size: 15px; font-weight: 700; color: #334155; }
+    .results-count span { color: #10b981; }
+    .sort-wrap { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #64748b; }
+    .sort-wrap select { width: auto; padding: 7px 12px; font-size: 13px; }
+
+    /* ── Routes table ── */
+    .routes-table-wrap { overflow-x: auto; }
+    .routes-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      background: white;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 20px rgba(0,0,0,.06);
+    }
+    .routes-table thead th {
+      text-align: left;
+      padding: 11px 14px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: #94a3b8;
+      background: #f8fafc;
+      border-bottom: 2px solid #f1f5f9;
+      white-space: nowrap;
+    }
+    .routes-table tbody tr {
+      cursor: pointer;
+      transition: background .1s;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .routes-table tbody tr:last-child { border-bottom: none; }
+    .routes-table tbody tr:hover { background: #f0fdf4; }
+    .routes-table tbody td {
+      padding: 13px 14px;
+      vertical-align: middle;
+    }
+    .td-name {
+      font-weight: 700;
+      color: #0f172a;
+      min-width: 200px;
+    }
+    .td-loc { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .td-num { font-weight: 700; color: #0f172a; white-space: nowrap; }
+    .match-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 20px;
+      background: #d1fae5;
+      color: #065f46;
+      white-space: nowrap;
+    }
+    .match-badge.mid { background: #fef9c3; color: #713f12; }
+    .match-badge.low { background: #fee2e2; color: #991b1b; }
+
+    .tag-row { display: flex; flex-wrap: wrap; gap: 5px; }
+    .tag {
+      font-size: 11px; font-weight: 600;
+      padding: 2px 8px; border-radius: 10px;
+      background: #f1f5f9; color: #475569;
+      white-space: nowrap;
+    }
+    .tag.terrain        { background: #eff6ff; color: #1d4ed8; }
+    .tag.diff-casual    { background: #f0fdf4; color: #15803d; }
+    .tag.diff-easy      { background: #d1fae5; color: #065f46; }
+    .tag.diff-moderate  { background: #fef9c3; color: #713f12; }
+    .tag.diff-hard      { background: #fee2e2; color: #991b1b; }
+    .tag.type           { background: #f5f3ff; color: #5b21b6; }
+
+    /* ── No results ── */
+    .no-results {
+      text-align: center; padding: 52px 20px;
+      color: #94a3b8; font-size: 15px;
+      display: none;
+    }
+    .no-results .big { font-size: 44px; margin-bottom: 12px; }
+
+    /* ── Modal overlay ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,.65);
+      backdrop-filter: blur(3px);
+      z-index: 1000;
+      overflow-y: auto;
+      padding: 32px 16px;
+    }
+    .modal-overlay.open { display: flex; align-items: flex-start; justify-content: center; }
+
+    .modal-box {
+      background: white;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 960px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .modal-header {
+      padding: 24px 28px 20px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .modal-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -.4px;
+      margin-bottom: 6px;
+      padding-right: 40px;
+    }
+    .modal-loc { font-size: 13px; color: #94a3b8; }
+
+    .modal-close {
+      position: absolute;
+      top: 18px; right: 20px;
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: #f1f5f9;
+      color: #64748b;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .modal-close:hover { background: #e2e8f0; color: #0f172a; }
+
+    .modal-body {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+    }
+    @media (max-width: 680px) { .modal-body { grid-template-columns: 1fr; } }
+
+    .modal-left {
+      padding: 24px 28px;
+      border-right: 1px solid #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .modal-stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .modal-stat {
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .modal-stat .ms-val { font-size: 20px; font-weight: 800; color: #0f172a; }
+    .modal-stat .ms-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #94a3b8; margin-top: 2px; }
+
+    .modal-desc {
+      font-size: 13px;
+      color: #475569;
+      line-height: 1.65;
+    }
+
+    .modal-actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+
+    .btn-rwgps {
+      display: block;
+      text-align: center;
+      padding: 11px 16px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: box-shadow .15s, transform .1s;
+    }
+    .btn-rwgps:hover { box-shadow: 0 4px 14px rgba(16,185,129,.4); transform: translateY(-1px); }
+
+    .modal-right { display: flex; flex-direction: column; }
+    .modal-map-wrap { flex: 1; min-height: 420px; }
+    .modal-map-wrap iframe {
+      width: 100%; height: 100%;
+      min-height: 420px;
+      border: none;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-icon">🗺️</div>
+  <div class="logo-text">
+    <h1>RouteFinder</h1>
+    <p>Discover routes from Ride with GPS club libraries</p>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- ── Search form ── -->
+  <div class="card">
+    <!-- Source toggle -->
+    <label>Route Source</label>
+    <div class="source-toggle">
+      <button class="src-btn active" onclick="setSource('club')">🏛 Club Library</button>
+      <button class="src-btn"        onclick="setSource('mine')">👤 My Routes</button>
+      <button class="src-btn"        onclick="setSource('both')">🔀 Both</button>
+    </div>
+
+    <!-- Club URL -->
+    <div class="source-section visible" id="secClub">
+      <label>Ride with GPS Club URL</label>
+      <input id="clubUrl" type="url"
+        placeholder="https://ridewithgps.com/clubs/3551-team-asha-silicon-valley/routes"
+        value="https://ridewithgps.com/clubs/3551-team-asha-silicon-valley/routes">
+    </div>
+
+    <!-- My Routes -->
+    <div class="source-section" id="secMine">
+      <label>Your Ride with GPS Profile URL</label>
+      <input id="myProfileUrl" type="url"
+        placeholder="https://ridewithgps.com/users/1234567">
+    </div>
+
+    <div class="form-filters-row">
+      <div>
+        <label>Min Distance (mi)</label>
+        <input id="distMin" type="number" placeholder="Any" min="0" step="1">
+      </div>
+      <div>
+        <label>Max Distance (mi)</label>
+        <input id="distMax" type="number" placeholder="Any" min="0" step="1">
+      </div>
+      <div>
+        <label>Min Elevation Gain (ft)</label>
+        <input id="elevMin" type="number" placeholder="Any" min="0" step="100">
+      </div>
+      <div>
+        <label>Max Elevation Gain (ft)</label>
+        <input id="elevMax" type="number" placeholder="Any" min="0" step="100">
+      </div>
+    </div>
+
+    <div class="form-dropdowns-row">
+      <div>
+        <label>Terrain</label>
+        <select id="terrain">
+          <option value="">Any</option>
+          <option value="flat">Flat</option>
+          <option value="rolling">Rolling</option>
+          <option value="climbing">Climbing</option>
+          <option value="hilly">Hilly</option>
+        </select>
+      </div>
+      <div>
+        <label>Difficulty</label>
+        <select id="difficulty">
+          <option value="">Any</option>
+          <option value="casual">Casual</option>
+          <option value="easy">Easy</option>
+          <option value="moderate">Moderate</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+      <div>
+        <label>Route Type</label>
+        <select id="routeType">
+          <option value="">Any</option>
+          <option value="loop">Loop</option>
+          <option value="out_and_back">Out &amp; Back</option>
+          <option value="point_to_point">Point to Point</option>
+        </select>
+      </div>
+      <div>
+        <label>Search Name / Tags</label>
+        <input id="keyword" type="text" placeholder="e.g. Portola, gravel…">
+      </div>
+    </div>
+
+    <button class="btn-find" id="findBtn" onclick="findRoutes()">
+      🔍 Find Routes
+    </button>
+
+  </div>
+
+  <!-- ── Progress ── -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <div class="progress-label" id="progressLabel"></div>
+  </div>
+
+  <div class="error-box" id="error"></div>
+
+  <!-- ── Results ── -->
+  <div class="results" id="results">
+    <div class="results-header">
+      <div class="results-count" id="resultsCount"></div>
+      <div class="sort-wrap">
+        Sort by
+        <select id="sortBy" onchange="renderResults(_scored)">
+          <option value="score">Best Match</option>
+          <option value="dist_asc">Distance ↑</option>
+          <option value="dist_desc">Distance ↓</option>
+          <option value="elev_asc">Elevation ↑</option>
+          <option value="elev_desc">Elevation ↓</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+    </div>
+    <div class="no-results" id="noResults">
+      <div class="big">🤷</div>
+      No routes match your criteria. Try widening the distance or elevation range.
+    </div>
+    <div class="routes-table-wrap">
+      <table class="routes-table">
+        <thead>
+          <tr>
+            <th>Route</th>
+            <th>Distance</th>
+            <th>Elev Gain</th>
+            <th>Tags</th>
+            <th>Match</th>
+          </tr>
+        </thead>
+        <tbody id="routeGrid"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Route detail modal ── -->
+<div class="modal-overlay" id="modal" onclick="onOverlayClick(event)">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-header">
+      <div class="modal-title" id="modalTitle"></div>
+      <div class="modal-loc" id="modalLoc"></div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-left">
+        <div class="modal-stats-grid" id="modalStats"></div>
+        <div class="tag-row" id="modalTags"></div>
+        <div class="modal-desc" id="modalDesc"></div>
+        <div class="modal-actions">
+          <a class="btn-rwgps" id="modalLink" href="#" target="_blank">Open in Ride with GPS →</a>
+        </div>
+      </div>
+      <div class="modal-right">
+        <div class="modal-map-wrap">
+          <iframe id="modalMap" src="" allowfullscreen loading="lazy"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const M_PER_MILE = 1609.344;
+const FT_PER_M   = 3.28084;
+
+let _clubRoutes  = [];   // cached club routes
+let _myRoutes    = [];   // cached personal routes
+let _allRoutes   = [];   // merged for current search
+let _cachedSlug  = null;
+let _cachedMyId  = null;
+let _scored      = [];
+let _source      = 'club';
+
+// ── Source toggle ─────────────────────────────────────────────────────────────
+function setSource(src) {
+  _source = src;
+  document.querySelectorAll('.src-btn').forEach((b, i) => {
+    b.classList.toggle('active', ['club','mine','both'][i] === src);
+  });
+  document.getElementById('secClub').classList.toggle('visible', src === 'club' || src === 'both');
+  document.getElementById('secMine').classList.toggle('visible', src === 'mine' || src === 'both');
+}
+
+// ── Extract user ID from profile URL ─────────────────────────────────────────
+function parseUserId() {
+  const url = document.getElementById('myProfileUrl').value.trim();
+  const m = url.match(/ridewithgps\.com\/users\/(\d+)/);
+  if (!m) throw new Error('Invalid Ride with GPS profile URL. It should look like: https://ridewithgps.com/users/1234567');
+  return m[1];
+}
+
+// ── Fetch pages helper ────────────────────────────────────────────────────────
+async function fetchPages(infoUrl, pageUrl, label, fill, baseProgress, rangeProgress) {
+  const infoRes = await fetch(infoUrl);
+  if (!infoRes.ok) {
+    const b = await infoRes.json().catch(() => ({}));
+    throw new Error(b.error || 'Failed to fetch route info');
+  }
+  const { total_pages } = await infoRes.json();
+
+  const routes = [];
+  for (let page = 1; page <= total_pages; page++) {
+    label.textContent = `${label.dataset.prefix} (${page} of ${total_pages})`;
+    fill.style.width  = `${baseProgress + Math.round((page / total_pages) * rangeProgress)}%`;
+    const res = await fetch(`${pageUrl}&page=${page}`);
+    if (!res.ok) throw new Error(`Failed to load page ${page}`);
+    const data = await res.json();
+    routes.push(...(data.results || []));
+  }
+  return routes;
+}
+
+// ── Find Routes ───────────────────────────────────────────────────────────────
+async function findRoutes() {
+  const btn     = document.getElementById('findBtn');
+  const errEl   = document.getElementById('error');
+  const pw      = document.getElementById('progressWrap');
+  const fill    = document.getElementById('progressFill');
+  const label   = document.getElementById('progressLabel');
+  const results = document.getElementById('results');
+
+  errEl.style.display = 'none';
+  btn.disabled = true;
+
+  const needClub = _source === 'club' || _source === 'both';
+  const needMine = _source === 'mine' || _source === 'both';
+
+  // Validate inputs upfront
+  let slug = null, userId = null;
+  if (needClub) {
+    const clubUrl = document.getElementById('clubUrl').value.trim();
+    const slugMatch = clubUrl.match(/ridewithgps\.com\/clubs\/([\w-]+)/);
+    if (!slugMatch) { showErr('Invalid Ride with GPS club URL.'); btn.disabled = false; return; }
+    slug = slugMatch[1];
+  }
+  if (needMine) {
+    try { userId = parseUserId(); }
+    catch (e) { showErr(e.message); btn.disabled = false; return; }
+  }
+
+  // Only fetch sources whose cache is stale; always re-merge and re-render
+  const clubStale = needClub && slug !== _cachedSlug;
+  const mineStale = needMine && userId !== _cachedMyId;
+
+  if (clubStale || mineStale) {
+    results.style.display = 'none';
+    pw.style.display = 'block';
+    fill.style.width = '5%';
+
+    try {
+      if (clubStale) {
+        label.dataset.prefix = 'Loading club routes…';
+        _clubRoutes = await fetchPages(
+          `/api/club-info?club=${encodeURIComponent(document.getElementById('clubUrl').value.trim())}`,
+          `/api/club-page?slug=${slug}`,
+          label, fill,
+          5, mineStale ? 45 : 90
+        );
+        _cachedSlug = slug;
+      }
+
+      if (mineStale) {
+        label.dataset.prefix = 'Loading your routes…';
+        _myRoutes = await fetchPages(
+          `/api/my-info?user_id=${userId}`,
+          `/api/my-page?user_id=${userId}`,
+          label, fill,
+          clubStale ? 50 : 5, 45
+        );
+        _cachedMyId = userId;
+      }
+
+      fill.style.width  = '100%';
+      pw.style.display = 'none';
+    } catch (e) {
+      pw.style.display = 'none';
+      showErr(e.message);
+      btn.disabled = false;
+      return;
+    }
+  }
+
+  // Always rebuild from caches based on current source; tag each route with origin
+  const mySet = new Set(_myRoutes.map(r => r.id));
+  _allRoutes = [
+    ...(needMine ? _myRoutes.map(r => ({ ...r, _isMine: true })) : []),
+    ...(needClub ? _clubRoutes.filter(r => !mySet.has(r.id)).map(r => ({ ...r, _isMine: false })) : []),
+  ];
+
+  btn.disabled = false;
+  applyAndRender();
+}
+
+// ── Score + render ────────────────────────────────────────────────────────────
+function applyAndRender() {
+  const f = {
+    distMin:    numVal('distMin'),
+    distMax:    numVal('distMax'),
+    elevMin:    numVal('elevMin'),
+    elevMax:    numVal('elevMax'),
+    terrain:    document.getElementById('terrain').value,
+    difficulty: document.getElementById('difficulty').value,
+    routeType:  document.getElementById('routeType').value,
+    keyword:    document.getElementById('keyword').value.trim(),
+  };
+
+  _scored = [];
+  for (const r of _allRoutes) {
+    const s = scoreRoute(r, f);
+    if (s !== null) _scored.push({ route: r, score: s });
+  }
+
+  renderResults(_scored);
+}
+
+function scoreRoute(r, f) {
+  const distMi = r.distance / M_PER_MILE;
+  const gainFt = r.elevation_gain * FT_PER_M;
+
+  if (f.distMin    !== null && distMi < f.distMin)       return null;
+  if (f.distMax    !== null && distMi > f.distMax)       return null;
+  if (f.elevMin    !== null && gainFt < f.elevMin)       return null;
+  if (f.elevMax    !== null && gainFt > f.elevMax)       return null;
+  if (f.terrain    && r.terrain    !== f.terrain)        return null;
+  if (f.difficulty && r.difficulty !== f.difficulty)     return null;
+  if (f.routeType  && r.track_type !== f.routeType)      return null;
+  if (f.keyword) {
+    const kw  = f.keyword.toLowerCase();
+    const hay = `${r.name} ${r.description||''} ${(r.tag_names||[]).join(' ')}`.toLowerCase();
+    if (!hay.includes(kw)) return null;
+  }
+
+  let score = 100;
+  if (f.distMin !== null || f.distMax !== null) {
+    const lo = f.distMin ?? 0, hi = f.distMax ?? distMi * 2;
+    score -= 30 * Math.min(1, Math.abs(distMi - (lo+hi)/2) / Math.max((hi-lo)/2, 1));
+  }
+  if (f.elevMin !== null || f.elevMax !== null) {
+    const lo = f.elevMin ?? 0, hi = f.elevMax ?? gainFt * 2;
+    score -= 20 * Math.min(1, Math.abs(gainFt - (lo+hi)/2) / Math.max((hi-lo)/2, 1));
+  }
+  return Math.round(score);
+}
+
+function renderResults(scored) {
+  const sortBy  = document.getElementById('sortBy').value;
+  const grid    = document.getElementById('routeGrid');
+  const countEl = document.getElementById('resultsCount');
+  const noRes   = document.getElementById('noResults');
+  const results = document.getElementById('results');
+
+  const sorted = [...scored].sort((a, b) => {
+    // Personal routes always float above club routes in 'both' mode
+    if (_source === 'both') {
+      const mineFirst = (b.route._isMine ? 1 : 0) - (a.route._isMine ? 1 : 0);
+      if (mineFirst !== 0) return mineFirst;
+    }
+    if (sortBy === 'score')     return b.score - a.score;
+    if (sortBy === 'dist_asc')  return a.route.distance - b.route.distance;
+    if (sortBy === 'dist_desc') return b.route.distance - a.route.distance;
+    if (sortBy === 'elev_asc')  return a.route.elevation_gain - b.route.elevation_gain;
+    if (sortBy === 'elev_desc') return b.route.elevation_gain - a.route.elevation_gain;
+    if (sortBy === 'name')      return a.route.name.localeCompare(b.route.name);
+    return 0;
+  });
+
+  results.style.display = 'block';
+  countEl.innerHTML = `<span>${sorted.length.toLocaleString()}</span> of ${_allRoutes.length.toLocaleString()} routes match`;
+
+  if (!sorted.length) {
+    grid.innerHTML = '';
+    noRes.style.display = 'block';
+    return;
+  }
+  noRes.style.display = 'none';
+
+  grid.innerHTML = sorted.map(({ route: r, score }) => {
+    const distMi   = (r.distance / M_PER_MILE).toFixed(1);
+    const gainFt   = Math.round(r.elevation_gain * FT_PER_M).toLocaleString();
+    const loc      = [r.locality, r.administrative_area].filter(Boolean).join(', ');
+    const badgeCls = score >= 80 ? '' : score >= 55 ? 'mid' : 'low';
+    const tags = [
+      r.terrain    ? `<span class="tag terrain">${cap(r.terrain)}</span>` : '',
+      r.difficulty ? `<span class="tag diff-${r.difficulty}">${cap(r.difficulty)}</span>` : '',
+      r.track_type ? `<span class="tag type">${fmtType(r.track_type)}</span>` : '',
+      ...(r.tag_names || []).map(t => `<span class="tag">${esc(t)}</span>`),
+    ].filter(Boolean).join('');
+
+    return `
+      <tr onclick="openRoute(${r.id})">
+        <td>
+          <div class="td-name">${esc(r.name)}</div>
+          ${loc ? `<div class="td-loc">📍 ${esc(loc)}</div>` : ''}
+        </td>
+        <td class="td-num">${distMi} mi</td>
+        <td class="td-num">${gainFt} ft</td>
+        <td>${tags ? `<div class="tag-row">${tags}</div>` : '—'}</td>
+        <td><span class="match-badge ${badgeCls}">${score}%</span></td>
+      </tr>`;
+  }).join('');
+}
+
+// ── Route detail modal ────────────────────────────────────────────────────────
+function openRoute(id) {
+  const r = _allRoutes.find(x => x.id === id);
+  if (!r) return;
+
+  const distMi = (r.distance / M_PER_MILE).toFixed(2);
+  const gainFt = Math.round(r.elevation_gain * FT_PER_M).toLocaleString();
+  const lossFt = Math.round(r.elevation_loss * FT_PER_M).toLocaleString();
+  const loc    = [r.locality, r.administrative_area, r.country_code === 'US' ? null : r.country_code]
+                   .filter(Boolean).join(', ');
+
+  document.getElementById('modalTitle').textContent = r.name;
+  document.getElementById('modalLoc').textContent   = loc ? `📍 ${loc}` : '';
+
+  document.getElementById('modalStats').innerHTML = [
+    stat(distMi, 'miles'),
+    stat(gainFt, 'ft gain'),
+    stat(lossFt, 'ft loss'),
+    r.terrain    ? stat(cap(r.terrain), 'terrain')    : '',
+    r.difficulty ? stat(cap(r.difficulty), 'difficulty') : '',
+    r.track_type ? stat(fmtType(r.track_type), 'type') : '',
+    r.unpaved_pct > 0 ? stat(`${Math.round(r.unpaved_pct)}%`, 'unpaved') : '',
+  ].filter(Boolean).join('');
+
+  const allTags = [
+    r.terrain    ? `<span class="tag terrain">${cap(r.terrain)}</span>` : '',
+    r.difficulty ? `<span class="tag diff-${r.difficulty}">${cap(r.difficulty)}</span>` : '',
+    r.track_type ? `<span class="tag type">${fmtType(r.track_type)}</span>` : '',
+    ...(r.tag_names || []).map(t => `<span class="tag">${esc(t)}</span>`),
+  ].filter(Boolean).join('');
+  document.getElementById('modalTags').innerHTML = allTags;
+
+  const desc = (r.description || '').trim();
+  const descEl = document.getElementById('modalDesc');
+  descEl.textContent = desc;
+  descEl.style.display = desc ? 'block' : 'none';
+
+  document.getElementById('modalLink').href = `https://ridewithgps.com/routes/${r.id}`;
+  document.getElementById('modalMap').src   =
+    `https://ridewithgps.com/embeds?type=route&id=${r.id}&sampleGraph=true&showPhotos=false`;
+
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('modalMap').src = '';
+  document.body.style.overflow = '';
+}
+
+function onOverlayClick(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function stat(val, lbl) {
+  return `<div class="modal-stat"><div class="ms-val">${val}</div><div class="ms-lbl">${lbl}</div></div>`;
+}
+function numVal(id) {
+  const v = parseFloat(document.getElementById(id).value);
+  return isNaN(v) ? null : v;
+}
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtType(t) {
+  return { loop:'Loop', out_and_back:'Out & Back', point_to_point:'Point to Point' }[t] || cap(t);
+}
+function showErr(msg) {
+  const el = document.getElementById('error');
+  el.textContent = `⚠️  ${msg}`;
+  el.style.display = 'block';
+}
+</script>
+</body>
+</html>
