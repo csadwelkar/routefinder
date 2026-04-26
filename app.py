@@ -79,8 +79,9 @@ class Handler(BaseHTTPRequestHandler):
         if not slug or not re.match(r"^[\w-]+$", slug):
             return self._err(400, "Invalid slug")
         try:
+            offset = (int(page) - 1) * 100
             data = normalise_page(rwgps_get(
-                f"https://ridewithgps.com/clubs/{slug}/routes.json?page={page}"))
+                f"https://ridewithgps.com/clubs/{slug}/routes.json?offset={offset}&limit=100"))
             self._json(data)
         except urllib.error.HTTPError as e:
             self._err(e.code, f"Page fetch failed (HTTP {e.code})")
